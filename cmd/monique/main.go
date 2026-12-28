@@ -1,5 +1,4 @@
-// Command monique tracks focused windows (via Hyprland) into SQLite and
-// shows a live Bubble Tea view of where the time went.
+// Command monique opens desktop chat or runs the focus tracker and its terminal UI.
 package main
 
 import (
@@ -33,9 +32,22 @@ func dbPath() (string, error) {
 }
 
 func main() {
-	cmd := ""
+	cmd := defaultCommand()
 	if len(os.Args) > 1 {
 		cmd = os.Args[1]
+	}
+
+	switch cmd {
+	case "desktop":
+		if err := runDesktop(); err != nil {
+			fmt.Fprintln(os.Stderr, "monique desktop:", err)
+			os.Exit(1)
+		}
+		return
+	case "tui", "track", "ui", "chart":
+	default:
+		usage()
+		os.Exit(1)
 	}
 
 	path, err := dbPath()
@@ -52,7 +64,7 @@ func main() {
 	defer db.Close()
 
 	switch cmd {
-	case "":
+	case "tui":
 		runBoth(db)
 	case "track":
 		runTrack(db)
@@ -60,14 +72,11 @@ func main() {
 		runUI(db, false)
 	case "chart":
 		runUI(db, true)
-	default:
-		usage()
-		os.Exit(1)
 	}
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: monique [track|ui|chart]  (no args: track + ui together)")
+	fmt.Fprintln(os.Stderr, "usage: monique [desktop|tui|track|ui|chart]")
 }
 
 // runBoth tracks and shows the UI in one process. Don't run this alongside a

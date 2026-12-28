@@ -1,6 +1,7 @@
 # monique
 
-A tiny cross-platform focus tracker. A background daemon watches which window
+Monique opens a compact AI chat window on Linux and includes a cross-platform
+focus tracker. A background daemon watches which window
 holds focus, records each stretch as a session in SQLite, and a live terminal
 UI shows a real-time activity log plus a weekly usage chart. Events older than
 30 days are pruned automatically.
@@ -29,22 +30,45 @@ active window  ──►  collector  ──►  tracker  ──►  SQLite
   - **chart** — a horizontal bar per day of total focused time, each labelled
     with that day's most-active app. Toggle 7/30 days and scroll.
 
-## Usage
+## Linux desktop chat
+
+Install Python 3 with Tk (on Debian or Ubuntu, the package is `python3-tk`).
+Create an [OpenAI API key](https://platform.openai.com/api-keys) with API access
+and set it in the environment as `OPENAI_API_KEY` before launching Monique.
+OpenAI API usage is billed through your API account.
 
 ```sh
-go build -o monique ./cmd/monique
-
-./monique          # track + UI in one process
-./monique track    # headless tracker only (for autostart in the background)
-./monique ui       # viewer, opens on the live activity log
-./monique chart    # viewer, opens on the weekly chart
+mkdir -p bin
+go build -o bin/monique ./cmd/monique
+./bin/monique
 ```
 
-Run the tracker in the background however you like — `./monique track &`,
-a systemd user service, or Hyprland `exec-once = monique track` — then open
-`ui`/`chart` whenever. SQLite runs in WAL mode, so the viewer reads while the
-tracker writes. (Don't run a standalone `track` alongside the combined
-`monique` — two trackers would fight over the open session.)
+Monique uses `gpt-4.1-mini` by default. Set `OPENAI_MODEL` to choose another
+model available to your API project. Chat sends messages and conversation
+history to OpenAI to generate each reply. Monique keeps its conversation
+history in memory until you close the window. Focus history and Spotify
+metadata stay out of API requests.
+
+### Spotify Now Playing
+
+Install `playerctl` and open the Spotify desktop client on the same Linux
+session. Monique shows the current track and artist, including when playback is
+paused. It reads playback metadata through the local MPRIS session bus. Spotify
+metadata stays out of chat. This view follows the local Spotify client. Playback
+running only on another device is outside its scope.
+
+## Focus tracker
+
+```sh
+./bin/monique tui      # track + terminal UI in one process
+./bin/monique track    # headless tracker for background use
+./bin/monique ui       # viewer, opens on the live activity log
+./bin/monique chart    # viewer, opens on the weekly chart
+```
+
+The no-argument command still opens the combined terminal mode on macOS and
+Windows. Run only one tracker at a time. The standalone viewers can read while
+the tracker writes.
 
 ### Keys
 
@@ -53,12 +77,13 @@ tracker writes. (Don't run a standalone `track` alongside the combined
 - `↑` / `↓`, `PgUp` / `PgDn` — scroll the chart
 - `q` — quit
 
-Both commands read/write `./monique/monique.db` relative to the working
-directory.
+All focus commands read/write `./monique/monique.db` relative to the working
+directory. If an older build left an executable at `./monique`, move that
+executable into `bin/` so the tracker can create its data directory.
 
 ## Requirements
 
-- Go 1.26+
+- Go 1.26.4+
 - Linux: Hyprland or an X11 session with `xprop`
 - macOS: grant Accessibility permission for window titles
 - No external services — storage is pure-Go SQLite (`modernc.org/sqlite`)

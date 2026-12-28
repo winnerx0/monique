@@ -37,7 +37,7 @@ jobs:
           GOOS=${{ matrix.os }} \
           go build \
             -o dist/monique-${{ github.ref_name }}-${{ matrix.os }}${{ matrix.ext }} \
-            ./cmd/monique/main.go
+            ./cmd/monique
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
