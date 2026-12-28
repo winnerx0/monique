@@ -1,6 +1,6 @@
 # monique
 
-Monique opens a compact AI chat window on Linux and includes a cross-platform
+Monique is an animated desktop companion on Linux and includes a cross-platform
 focus tracker. A background daemon watches which window
 holds focus, records each stretch as a session in SQLite, and a live terminal
 UI shows a real-time activity log plus a weekly usage chart. Events older than
@@ -30,9 +30,16 @@ active window  ──►  collector  ──►  tracker  ──►  SQLite
   - **chart** — a horizontal bar per day of total focused time, each labelled
     with that day's most-active app. Toggle 7/30 days and scroll.
 
-## Linux desktop chat
+## Linux desktop companion
 
-Install Python 3 with Tk (on Debian or Ubuntu, the package is `python3-tk`).
+Install Python 3 with Tkinter. On Debian or Ubuntu, run:
+
+```sh
+sudo apt install python3-tk
+```
+
+If you use a custom Python installation, check that `python3 -c 'import tkinter'`
+works in the same shell you use to launch Monique.
 Create an [OpenAI API key](https://platform.openai.com/api-keys) with API access
 and set it in the environment as `OPENAI_API_KEY` before launching Monique.
 OpenAI API usage is billed through your API account.
@@ -43,10 +50,14 @@ go build -o bin/monique ./cmd/monique
 ./bin/monique
 ```
 
+A small creature appears near the bottom-right of your desktop. Drag it to
+move it, click it to open chat, or right-click it to quit. Close the chat
+window or press Escape to hide chat and return to the companion.
+
 Monique uses `gpt-4.1-mini` by default. Set `OPENAI_MODEL` to choose another
 model available to your API project. Chat sends messages and conversation
 history to OpenAI to generate each reply. Monique keeps its conversation
-history in memory until you close the window. Focus history and Spotify
+history in memory until you quit Monique. Focus history and Spotify
 metadata stay out of API requests.
 
 ### Spotify Now Playing

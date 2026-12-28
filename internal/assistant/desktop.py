@@ -5,11 +5,20 @@ import os
 import queue
 import subprocess
 import threading
-import tkinter as tk
-from tkinter import ttk
-from tkinter.scrolledtext import ScrolledText
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+
+try:
+    import tkinter as tk
+    from tkinter import ttk
+    from tkinter.scrolledtext import ScrolledText
+except ModuleNotFoundError as error:
+    if error.name not in ("tkinter", "_tkinter"):
+        raise
+    raise SystemExit(
+        "Monique needs Tkinter for the desktop window. "
+        "On Ubuntu or Debian, run: sudo apt install python3-tk"
+    ) from None
 
 ENDPOINT = "https://api.openai.com/v1/responses"
 MODEL = os.environ.get("OPENAI_MODEL", "").strip() or "gpt-4.1-mini"
@@ -173,7 +182,97 @@ class Chat:
         self.button.state(["!disabled"])
 
 
+class Companion:
+    WIDTH = 110
+    HEIGHT = 106
+
+    def __init__(self, root):
+        self.root = root
+        self.chat = None
+        self.drag_origin = None
+        self.dragging = False
+        self.frame = 0
+
+        root.title("Monique Companion")
+        root.overrideredirect(True)
+        x = max(0, root.winfo_screenwidth() - self.WIDTH - 48)
+        y = max(0, root.winfo_screenheight() - self.HEIGHT - 72)
+        root.geometry(f"{self.WIDTH}x{self.HEIGHT}+{x}+{y}")
+        self.canvas = tk.Canvas(root, bg="#181a24", highlightthickness=0, cursor="hand2")
+        self.canvas.pack(fill="both", expand=True)
+        self.canvas.bind("<ButtonPress-1>", self.start_drag)
+        self.canvas.bind("<B1-Motion>", self.move)
+        self.canvas.bind("<ButtonRelease-1>", self.finish_drag)
+        self.canvas.bind("<Button-3>", self.show_menu)
+        self.menu = tk.Menu(root, tearoff=False)
+        self.menu.add_command(label="Open Monique chat", command=self.open_chat)
+        self.menu.add_separator()
+        self.menu.add_command(label="Quit Monique", command=root.destroy)
+        self.draw()
+
+    def draw(self):
+        canvas = self.canvas
+        canvas.delete("all")
+        y = (0, 1, 2, 2, 1, 0, -1, -1)[self.frame % 8]
+        blinking = self.frame % 36 == 30
+        canvas.create_oval(22, 81, 88, 94, fill="#11131b", outline="")
+        canvas.create_oval(17, 17 + y, 48, 55 + y, fill="#a894ef", outline="")
+        canvas.create_oval(62, 17 + y, 93, 55 + y, fill="#a894ef", outline="")
+        canvas.create_oval(21, 23 + y, 38, 47 + y, fill="#edb2dc", outline="")
+        canvas.create_oval(72, 23 + y, 89, 47 + y, fill="#edb2dc", outline="")
+        canvas.create_oval(19, 32 + y, 91, 86 + y, fill="#c5b3ff", outline="")
+        for x in (39, 64):
+            canvas.create_oval(x, 53 + y, x + 7, (55 if blinking else 63) + y,
+                               fill="#302348", outline="")
+        canvas.create_oval(30, 64 + y, 40, 70 + y, fill="#f4a9cd", outline="")
+        canvas.create_oval(70, 64 + y, 80, 70 + y, fill="#f4a9cd", outline="")
+        canvas.create_arc(50, 61 + y, 60, 70 + y, start=190, extent=160,
+                          style="arc", outline="#302348", width=2)
+        self.frame += 1
+        self.root.after(130, self.draw)
+
+    def start_drag(self, event):
+        self.drag_origin = (
+            event.x_root, event.y_root, self.root.winfo_x(), self.root.winfo_y()
+        )
+        self.dragging = False
+
+    def move(self, event):
+        if self.drag_origin is None:
+            return
+        pointer_x, pointer_y, window_x, window_y = self.drag_origin
+        dx, dy = event.x_root - pointer_x, event.y_root - pointer_y
+        if not self.dragging and max(abs(dx), abs(dy)) < 5:
+            return
+        self.dragging = True
+        x = max(0, min(window_x + dx, self.root.winfo_screenwidth() - self.WIDTH))
+        y = max(0, min(window_y + dy, self.root.winfo_screenheight() - self.HEIGHT))
+        self.root.geometry(f"+{x}+{y}")
+
+    def finish_drag(self, event):
+        if self.drag_origin is not None and not self.dragging:
+            self.open_chat()
+        self.drag_origin = None
+
+    def show_menu(self, event):
+        try:
+            self.menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            self.menu.grab_release()
+
+    def open_chat(self):
+        if self.chat is None:
+            window = tk.Toplevel(self.root)
+            self.chat = Chat(window)
+            window.protocol("WM_DELETE_WINDOW", window.withdraw)
+            window.bind("<Escape>", lambda event: window.withdraw())
+        window = self.chat.root
+        window.deiconify()
+        window.lift()
+        self.chat.prompt.focus_set()
+
+
 if __name__ == "__main__":
     root = tk.Tk()
-    Chat(root)
+    Companion(root)
     root.mainloop()
